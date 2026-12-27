@@ -7,19 +7,23 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
     }
 
-    // Admins collection: each user can only read their own doc, no writes
+    function isMember() {
+      return request.auth != null
+        && (isAdmin()
+          || exists(/databases/$(database)/documents/members/$(request.auth.uid)));
+    }
+
     match /admins/{email} {
       allow read: if request.auth != null && request.auth.token.email == email;
       allow write: if false;
     }
 
-    // Members collection: own doc read, admin-only write
     match /members/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if isAdmin();
     }
 
-    // Site content collections: public read, admin-only write
+    // Public content
     match /chapters/{document=**} {
       allow read: if true;
       allow write: if isAdmin();
@@ -30,25 +34,24 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Edit history: admin read/write for tracking changes
-    match /editHistory/{document=**} {
-      allow read: if isAdmin();
-      allow write: if isAdmin();
-    }
-
+    // Archive: approved members and admins only
     match /documents/{document=**} {
-      allow read: if true;
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     match /gallery/{document=**} {
-      allow read: if true;
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     match /videos/{document=**} {
-      allow read: if true;
+      allow read: if isMember();
       allow write: if isAdmin();
+    }
+
+    match /editHistory/{document=**} {
+      allow read, write: if isAdmin();
     }
   }
 }
