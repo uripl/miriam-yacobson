@@ -1,0 +1,33 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.token.email));
+    }
+
+    function isMember() {
+      return request.auth != null
+        && (isAdmin()
+          || firestore.exists(/databases/(default)/documents/members/$(request.auth.uid)));
+    }
+
+    // Public content (chapter images, logo)
+    match /content/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Archive: approved members and admins only
+    match /documents/{allPaths=**} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    match /gallery/{allPaths=**} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+  }
+}
